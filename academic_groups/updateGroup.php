@@ -1,114 +1,68 @@
-
 <?php
 
-require_once "../include.php";
+require_once __DIR__ . "/../include.php";
 
-global $dbconn;
+function studentCheckPayloadAndReturn(array $payload): array
+{
+    global $argsCnt;
+    $columnsValues = [];
 
-if ($_SERVER["REQUEST_METHOD"] !== "PATCH") { 
-    $err_msg = "PATCH method expected";
-    log_error(400, $err_msg);
-    throw new InvalidArgumentException ($err_msg);
-}
-
-$values = []; $cols_values = []; 
-$pg_query_str = ""; $access_col = "name";
-$args_cnt = 1;
-
-$method = $_SERVER["REQUEST_METHOD"];
-$uri = parse_url($_SERVER["REQUEST_URI"]);     
-
-$query = $uri["query"] ?: '';
-
-$raw_payload = file_get_contents("php://input");
-$payload = json_decode($raw_payload, true);
-
-if ($payload == []) {
-    $err_msg = "empty payload";
-    log_error(400, $err_msg);
-    throw new InvalidArgumentException ($err_msg);
-}
-
-$pg_query_str = "UPDATE academic_groups SET ";
-$access_col = "name";
-foreach ($payload as $key => $value) {
-    if ($value == "") {
-        $err_msg = "no empty values allowed";
-        log_error(400, $err_msg);
-        throw new InvalidArgumentException ($err_msg);
-    }
-    switch ($key) {
-    case "name":
-        if (strlen($value) <= 10) {
-            $cols_values[] = sprintf("%s = $%d", $key, $args_cnt++); 
-            $values[] = $value;
-        } else {
-            $err_msg = "insufficient value length";
-            log_error(400, $err_msg);
-            throw new InvalidArgumentException ($err_msg);
+    foreach ($payload as $key => $value) { 
+        if ($value = "") {
+            throw new InvalidArgumentException("получено пустое поле");
         }
-        break;
-    case "faculty_abbr":
-        $cols_values[] = sprintf("%s = $%d", $key, $args_cnt++); 
-        $values[] = $value;
-        break;
-    default:
-        $err_msg ="invalid data field passed in";
-        log_error(400, $err_msg);
-        throw new InvalidArgumentException ($err_msg);
+        switch ($key) {
+            case "faculty_abbr":
+                $columnsValues[] = sprintf("%s = $%d", $key, $argsCnt++); 
+                $values[] = $value; 
+                break;
+            case "name":
+                if (strlen($value) <= 10) {
+                    $columnsValues[] = sprintf("%s = $%d", $key, $argsCnt++); 
+                    $values[] = $value; 
+                } else {
+                    throw new InvalidArgumentException("длина group_name должна быть не более 10");
+                }
+                break;
+            default:
+                throw new InvalidArgumentException("ожидалось поле name, faculty_abbr; получено $key");
+                break;
+        } 
     }
+    return array($columnsValues, $values);
 }
 
-$pg_query_str .= implode(", ", $cols_values); 
-
-if ($query !== "") {
-    if (str_contains($query, "&")) {
-        $err_msg = "several query parameters are not supported";
-        log_error(400, $err_msg);
-        throw new InvalidArgumentException ($err_msg);  
-    }
-
-    $query_expl = explode("=", $query, 2); //если ошибка то пусть вывод ошибки будет на совести бд
-
-    if ($query_expl[0] !== $access_col) {
-        $err_msg = "accessing tables is allowed only via primary keys (id, name, name_abbr)";
-        log_error(400, $err_msg);
-        throw new InvalidArgumentException ($err_msg);  
-    }
-
-    $pg_query_str .= sprintf(" WHERE %s = $%d", $query_expl[0], $args_cnt++);
-    $values[] = $query_expl[1];
-} else {
-    $err_msg = "empty query is not allowed";
-    log_error(400, $err_msg);
-    throw new InvalidArgumentException ($err_msg);   
-}
-
-if (pg_query($dbconn, "BEGIN") === false) {
-    $err_msg = "pg_query(\"BEGIN\") failed lol";
-    log_error(500, $err_msg);
-    throw new Exception ($err_msg);
-}
-
+$uri = parse_url($_SERVER["REQUEST_URI"]);     
+$pgQueryStr = "UPDATE students SET "; 
+$query = $uri["query"] ?: '';
+$pgQueryStr = ""; 
+$argsCnt = 1;
 $result = null;
 
-if (($result = pg_query_params($dbconn, $pg_query_str, $values)) === false) { 
-    $err_msg = pg_last_error($dbconn);
-    log_error(500, $err_msg);
-    pg_query($dbconn, "ROLLBACK");                                                       
-    throw new Exception ($err_msg);
+$rawPayload = file_get_contents("php://input");
+$payload = json_decode($rawPayload, true);
+
+try {
+    if (($pc = count($payload)) === 0 || $pc >= 4) {
+        throw new InvalidArgumentException("неверное количество полей в json объекте; ожидалось от 0 до 4");
+    }
+
+    checkMethod("PATCH");
+
+    [$columnsValues, $values] = groupCheckPayloadAndReturn($payload);
+    $pgQueryStr .= implode(", ", $columnsValues);
+
+    $values[] = extractQuery($query, ACCESS_FIELD);
+    $pgQueryStr .= sprintf(" WHERE id = $%d", $argsCnt++);
+} catch (InvalidArgumentException $e) {
+    $err = $e->getMessage();
+    sendError(400, $err);
+    log_error($err);
 }
 
-$rows_affected = pg_affected_rows($result);
+$result = postgresTransaction($pgQueryStr, $values);
 
-if (pg_query($dbconn, "COMMIT") === false) {
-    $err_msg = "pg_query(\"COMMIT\") failed lol";
-    log_error(500, $err_msg);
-    throw new Exception ($err_msg);
-} 
+$rowsAffected = pg_affected_rows($result);
+$jsonResponse = array("rows_affected" => $rowsAffected);
+sendSuccess(200, jsonResponse);
 
-http_response_code(200);
-echo json_encode(["rows_affected" => $rows_affected, "success" => true]);
-
-
-?>

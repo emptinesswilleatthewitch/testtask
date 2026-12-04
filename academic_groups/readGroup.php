@@ -1,49 +1,38 @@
-
 <?php
 
-require_once "../include.php";
-global $dbconn;
-if ($_SERVER["REQUEST_METHOD"] !== "GET") { 
-    $err_msg = "GET method expected";
-    log_error(400, $err_msg);
-    throw new InvalidArgumentException ($err_msg);
-}
+require_once __DIR__ . "/../include.php";
 
-$method = $_SERVER["REQUEST_METHOD"];
 $uri = parse_url($_SERVER["REQUEST_URI"]);     
-
-$col = "name";
-$result = null; $value = null;
-$pg_query_str = ""; $extracted_data = "";
-
 $query = $uri["query"] ?: '';
-header('Content-Type: application/json');
 
-if ($query === "") {
-    $pg_query_str = "SELECT * FROM academic_groups";
-    $result = pg_query($dbconn, $pg_query_str);
-}
-else {
-    $query_expl = explode("=", $query, 2); 
-    if ($query_expl[0] !== $col) {
-        $err_msg = "access is only allowed via {$col}";
-        log_error(500, $err_msg);
-        throw new Exception ($err_msg);
+$pgQueryStr = ""; 
+$queryValue = "";
+$extractedData = "";
+$jsonResponse = null; 
+
+try {
+    checkMethod("GET");
+    if (query !== "") { 
+        $queryValue = extractQuery($query, ACCESS_FIELD);
+        $pgQueryStr = "SELECT * FROM academic_groups WHERE {$col} = $1";
+        if (($jsonResponse = pg_query_params($dbconn, $pgQueryStr, array($queryValue))) === false) {
+            throw new Exception(pg_last_error($dbconn));
+        }
+        $jsonResponse = pg_fetch_all($jsonResponse);
     } else {
-        $value = $query_expl[1];
+        $pgQueryStr = "SELECT * FROM students";
+        if (($jsonResponse = pg_query($dbconn, $pgQueryStr)) === false) {
+            throw new Exception(pg_last_error($dbconn));
+        }
     }
-    $pg_query_str = "SELECT * FROM academic_groups WHERE {$col} = $1";
-    $result = pg_query_params($dbconn, $pg_query_str, array($value));
+} catch (InvalidArgumentException $e) {
+    $err = $e->getMessage();
+    sendError(400, $err);
+    log_error($err);
+} catch (Exception $e) {
+    sendError(500, ISE);
+    log_error($e->getMessage());
 }
-if ($result === false) { 
-    $err_msg = pg_last_error($dbconn);
-    log_error(500, $err_msg);
-    throw new Exception ($err_msg);
-}
 
-$extracted_data = pg_fetch_all($result);
+sendSuccess(200, $jsonResponse);
 
-echo json_encode(["data" => $extracted_data, "success" => true]);
-http_response_code(200);
-
-?>
