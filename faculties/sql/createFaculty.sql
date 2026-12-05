@@ -1,0 +1,1 @@
+INSERT INTO faculties (name, name_abbr) VALUES (:name, :name_abbr)

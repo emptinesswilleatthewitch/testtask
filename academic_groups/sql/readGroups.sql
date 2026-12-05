@@ -1,0 +1,1 @@
+SELECT * FROM academic_groups

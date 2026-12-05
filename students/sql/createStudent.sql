@@ -1,0 +1,1 @@
+INSERT INTO students (name, surname, second_surname, group_id) VALUES (:name, :surname, :second_surname, :group_id)
