@@ -2,59 +2,45 @@
 
 require_once __DIR__ . "/../include.php";
 
-function facultyCheckPayloadAndReturn(array $payload): array
-{
-    global $argsCnt;
-    $columnsValues = [];
-
-    foreach ($payload as $key => $value) { 
-        if ($value = "") {
-            throw new InvalidArgumentException("получено пустое поле");
-        }
-        switch ($key) {
-            case "name":
-            case "name_abbr":
-                $columnsValues[] = sprintf("%s = $%d", $key, $argsCnt++); 
-                $values[] = $value; 
-                break;
-            default:
-                throw new InvalidArgumentException("ожидалось поле name, surname, second_surname или group_name; получено $key");
-                break;
-        } 
-    }
-    return array($columnsValues, $values);
-}
-
-$uri = parse_url($_SERVER["REQUEST_URI"]);     
-$pgQueryStr = "UPDATE students SET "; 
-$query = $uri["query"] ?: '';
-$argsCnt = 1;
-$result = null;
-
-$rawPayload = file_get_contents("php://input");
-$payload = json_decode($rawPayload, true);
-
 try {
-    if (($pc = count($payload)) === 0 || $pc >= 2) {
-        throw new InvalidArgumentException("неверное количество полей в json объекте; ожидалось от 0 до 2");
-    }
+    $facultyParams = array('name', 'name_abbr');
+    extract(checkAndPrepareParams([], $facultyParams));
 
     checkMethod("PATCH");
 
-    [$columnsValues, $values] = facultyCheckPayloadAndReturn($payload);
-    $pgQueryStr .= implode(", ", $columnsValues);
+    $queryValue = extractQuery();
 
-    $values[] = extractQuery($query, ACCESS_FIELD);
-    $pgQueryStr .= sprintf(" WHERE id = $%d", $argsCnt++);
-} catch (InvalidArgumentException $e) {
-    $err = $e->getMessage();
-    sendError(400, $err);
-    log_error($err);
+    $sql = file_get_contents(__DIR__ . '/sql/readFaculty.sql');
+    $sth = $db->prepare($query);
+    $sth->bindParam(':id', $queryValue, PDO::PARAM_INT);
+    if ($sth->execute() === false) {
+        throw new Exception(print_r($sth->errorInfo(), true));
+    }
+
+    $fetchedResult = $sth->fetch(PDO::FETCH_ASSOC);
+
+    if (!isset($name)) {
+        $name = $fetchedResult['name'];
+    }
+    if (!isset($name_abbr)) {
+        $surname = $fetchedResult['name_abbr'];
+    }
+
+    $sql = file_get_contents(__DIR__ . '/sql/updateFaculty.sql');
+    $sth = $db->prepare($query);
+    $sth->bindParam(':name', $name);
+    $sth->bindParam(':name_abbr', $name_abbr);
+    $sth->bindParam(':id', $queryValue, PDO::PARAM_INT);
+    if ($sth->execute() === false) {
+        throw new Exception(print_r($sth->errorInfo(), true));
+    }
+    sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
+} catch (InvalidArgumentException $exception) {
+    sendError(400, $exception->getMessage());
+    logError($exception->getMessage());
+} catch (Exception $exception) {
+    sendError(500, ISE);
+    logError($exception->getMessage());
 }
 
-postgresTransaction($pgQueryStr, $values);
-
-$rowsAffected = pg_affected_rows($result);
-$jsonResponse = array("rows_affected" => $rowsAffected);
-sendSuccess(200, jsonResponse);
 

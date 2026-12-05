@@ -1,0 +1,1 @@
+DELETE FROM academic_groups WHERE id = :id

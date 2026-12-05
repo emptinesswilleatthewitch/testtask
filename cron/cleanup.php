@@ -2,8 +2,16 @@
 
 require_once dirname(__DIR__) . "/../include.php";
 
+global $db;
+
 $pgQueryStr = file_get_contents(dirname(__DIR__) . "/../sql/script.sql");
 
-pg_query($dbconn, $pgQueryStr);
+try {
+    $db->exec($pgQueryStr);
+} catch (PDOException $exception) {
+    sendError(500, ISE);
+    logError($exception->getMessage());
+}
+
     
 

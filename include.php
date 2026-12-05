@@ -1,120 +1,111 @@
 <?php
 
 define ("PGSQL_CRED_FILEPATH", __DIR__ . "/credentials/pgsql.txt");
-define ("ERR_LOG_PATH", "../logs/log_api_error");
+define ("ERR_LOG_PATH", dirname(__DIR__) . "../logs/log_api_error");
 define ("ISE", "внутренняя ошибка сервера");
 define ("ACCESS_FIELD", "id");
 
-$dbconn = null;
+$db = null;
+dbConnect();
 
-try {
-    if (($fd = fopen(PGSQL_CRED_FILEPATH, "r")) === false) {
-       throw new Exception ("не удалось открыть credentials/pgsql.txt");
+function dbConnect(): void
+{
+    global $db;
+
+    try {
+        if (($fd = fopen(PGSQL_CRED_FILEPATH, 'r')) === false) {
+            throw new Exception("не удалось открыть credentials/pgsql.txt");
+        }
+        if (($credentials = fread($fd, filesize(PGSQL_CRED_FILEPATH))) === false) {
+            throw new Exception('не удалось прочитать файл credentials/pgsql.txt');
+        }
+        fclose($fd);
+        $credentialsExpl = explode(" ", $credentials);
+        extract($credentialsExpl);
+        $db = new PDO('postgres:' . $host . ';dbname=' . $dbname, $user, $password);
+    } catch (Exception $e) {
+        logError($e->getMessage());
+        sendError(500, ISE);
     }
-    if (($credentials = fread($fd, filesize(PGSQL_CRED_FILEPATH))) === false) {
-        throw new Exception ("не удалось прочитать файл credentials/pgsql.txt"); 
-    }
-    if (!$dbconn = pg_connect($credentials)) {
-        throw new Exception ("не удалось подключиться к бд");
-    }
-    fclose($fd);
-} catch (Exception $e) {
-    log_error($e->getMessage()); 
-    sendError(500, "внутренняя ошибка сервера");
-    exit();
 }
 
-function log_error(string $errMsg) 
+function checkAndPrepareParams(array $requiredParams, array $optionalParams): array
+{
+    $rawPayload = json_decode(file_get_contents("php://input"), true) ?? [];
+    $data = [...$rawPayload, ...$_REQUEST];
+    $params = [];
+
+    foreach ($requiredParams as $value) {
+        if (!array_key_exists($value, $data)) {
+            throw new InvalidArgumentException(""); // todo текст
+        }
+        $params[$value] = $data[$value];
+    }
+
+    foreach ($optionalParams as $value) {
+        if (!array_key_exists($value, $data)) {
+            continue;
+        }
+        $params[$value] = $data[$value];
+    }
+
+
+    return $params;
+}
+
+function logError(string $errMsg): void
 {
     error_log(date("y:m:d h:i:s") . " " . $errMsg, 3, ERR_LOG_PATH);
 }
 
-function sendError(int $code, string $errMsg) 
+function sendError(int $code, string $errMsg): void
 {
     header('Content-Type: application/json');
     http_response_code($code);
-    echo json_encode(["error" => $errMsg, "success" => false]);
-} 
+    echo json_encode(["success" => false, "error" => $errMsg]);
+    exit();
+}
 
-function sendSuccess(int $code, ?array $jsonValues)
+function sendSuccess(int $code, mixed $jsonValues): void
 {
     header('Content-Type: application/json');
     http_response_code($code);
     if ($jsonValues !== null) {
-        echo json_encode($jsonValues, ["success" => true]);
+        echo json_encode([
+            'success' => true,
+            'rows' => $jsonValues
+        ]);
     } else {
-        echo json_encode(["success" => true]);
+        echo json_encode([
+            'success' => true
+        ]);
     }
 }
 
-function checkPayloadFields(array $expected, array $payload): true
+function extractQuery(): string
 {
-    foreach ($payload as $key => $value) {
-        if (!array_key_exists($key, $expected)) {
-            throw new InvalidArgumentException("неправильное поле в json"); 
-        }
-    }
-    return true;
-}
-
-function extractQuery(string $query, string $accessField): string 
-{
+    $query = parse_url($_SERVER["REQUEST_URI"], PHP_URL_QUERY);
     $value = null;
-    if ($query !== "") {
-        if (str_contains($query, "&")) {
-            throw new InvalidArgumentException ("несколько query параметров не поддерживются");  
+    if ($query !== '') {
+        if (str_contains($query, '&')) {
+            throw new InvalidArgumentException ('несколько query параметров не поддерживются');
         }
-        if (count(($queryExpl = explode("=", $query, 2))) !== 2) {
-            throw new InvalidArgumentException("неправильный формат query параметра");
+        if (count(($queryExpl = explode('=', $query, 2))) !== 2) {
+            throw new InvalidArgumentException('неправильный формат query параметра');
         }
         if ($queryExpl[0] !== ACCESS_FIELD) {
-            throw new InvalidArgumentException("неправильное lhs значение query параметра");
+            throw new InvalidArgumentException('неправильное lhs значение query параметра');
         }
-        $value = $queryExpl[1] ?? throw new InvalidArgumentException("пустое rhs значение query параметра"); 
+        $value = $queryExpl[1] ?? throw new InvalidArgumentException('пустое rhs значение query параметра');
     } else {
-        throw new InvalidArgumentException("пустой query параметр");
+        return '';
     }
     return $value;
 }
 
-function checkMethod(string $method) 
+function checkMethod(string $method): void
 {
     if ($_SERVER["REQUEST_METHOD"] !== $method) { 
         throw new InvalidArgumentException ("ожидался метод $method, получен {$_SERVER["REQUEST_METHOD"]}");
     }
-}
-
-function postgresTransaction(string $pgQueryStr, array $params): PgSql\Result
-{
-    global $dbconn;
-    $result = null;
-    try {
-        if (pg_query($dbconn, "BEGIN") === false) {
-            throw new Exception(pg_last_error($dbconn));
-        }
-        if (($result = pg_query_params($dbconn, $pgQueryStr, $params)) === false) { 
-            throw new Exception(pg_last_error($dbconn));
-        }
-        if (pg_query($dbconn, "COMMIT") === false) {
-            throw new Exception(pg_last_error($dbconn));
-        }  
-    } catch (Exception $e) {
-        sendError(500, ISE);
-        log_error($e->getMessage());
-        pg_query($dbconn, "ROLLBACK"); 
-    }
-    return $result;
-}
-
-function extractPayload(array $expected, array $payload): array 
-{
-    $extracted = [];
-    foreach ($expected as $key => $_) {
-        if (array_key_exists($payload, $key)) {
-            $extracted[] = $payload[$key];
-        } else {
-            throw InvalidArgumentException("неизвестное поле в json");
-        }
-    }
-    return $extracted;
 }
