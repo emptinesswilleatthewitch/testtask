@@ -7,7 +7,6 @@ try {
     checkMethod("DELETE");
     $queryValue = extractQuery();
     $sql = file_get_contents(__DIR__ . "/sql/deleteFaculty.sql");
-    $db = new PDO;
     $sth = $db->prepare($sql);
     $sth->bindParam(":id", $queryValue, PDO::PARAM_INT);
     if ($sth->execute() === false) {

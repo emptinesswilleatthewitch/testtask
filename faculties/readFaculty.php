@@ -10,7 +10,7 @@ try {
     if ($queryValue == '') {
         $sql = file_get_contents(__DIR__ . '/sql/readFaculties.sql');
     } else {
-        file_get_contents(__DIR__ . '/sql/readFaculty.sql');
+        $sql = file_get_contents(__DIR__ . '/sql/readFaculty.sql');
     }
 
     $sth = $db->prepare($sql);

@@ -19,7 +19,7 @@ try {
     $sth->bindParam(':name', $name);
     $sth->bindParam(':surname', $surname);
     $sth->bindParam(':second_surname', $second_surname);
-    $sth->bindParam(':group_id', $group_id);
+    $sth->bindParam(':group_id', $group_id, PDO::PARAM_INT);
 
     $params = [
         'name' => $name,

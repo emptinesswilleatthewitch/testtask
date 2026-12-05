@@ -3,10 +3,10 @@
 require_once __DIR__ . "/../include.php";
 
 try {
+    global $db;
     checkMethod("DELETE");
     $queryValue = extractQuery();
-    $sql = file_get_contents(__DIR__ . "/sql/deleteFaculty.sql");
-    $db = new PDO;
+    $sql = file_get_contents(__DIR__ . "/sql/deleteGroup.sql");
     $sth = $db->prepare($sql);
     $sth->bindParam(":id", $queryValue, PDO::PARAM_INT);
     if ($sth->execute() === false) {

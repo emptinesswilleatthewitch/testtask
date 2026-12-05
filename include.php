@@ -1,7 +1,7 @@
 <?php
 
 define ("PGSQL_CRED_FILEPATH", __DIR__ . "/credentials/pgsql.txt");
-define ("ERR_LOG_PATH", dirname(__DIR__) . "../logs/log_api_error");
+define ("ERR_LOG_PATH", __DIR__ . "/logs/log_api_errors.txt");
 define ("ISE", "внутренняя ошибка сервера");
 define ("ACCESS_FIELD", "id");
 
@@ -21,8 +21,15 @@ function dbConnect(): void
         }
         fclose($fd);
         $credentialsExpl = explode(" ", $credentials);
-        extract($credentialsExpl);
-        $db = new PDO('postgres:' . $host . ';dbname=' . $dbname, $user, $password);
+        $host = $credentialsExpl[0];
+        $dbname = $credentialsExpl[1];
+        $user = explode('=', $credentialsExpl[2])[1];
+        $password = explode('=', $credentialsExpl[3])[1];
+        $db = new PDO(
+            'pgsql:' . $host . ';'  . $dbname,
+            $user, $password
+
+        );
     } catch (Exception $e) {
         logError($e->getMessage());
         sendError(500, ISE);
@@ -37,7 +44,7 @@ function checkAndPrepareParams(array $requiredParams, array $optionalParams): ar
 
     foreach ($requiredParams as $value) {
         if (!array_key_exists($value, $data)) {
-            throw new InvalidArgumentException(""); // todo текст
+            throw new InvalidArgumentException("обязательного ключа $value нет в теле json"); // todo текст
         }
         $params[$value] = $data[$value];
     }
@@ -65,6 +72,7 @@ function sendError(int $code, string $errMsg): void
     echo json_encode(["success" => false, "error" => $errMsg]);
     exit();
 }
+
 
 function sendSuccess(int $code, mixed $jsonValues): void
 {
