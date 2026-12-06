@@ -94,7 +94,7 @@ function extractQuery(): string
 {
     $query = parse_url($_SERVER["REQUEST_URI"], PHP_URL_QUERY);
     $value = null;
-    if ($query !== '') {
+    if (empty($query)) {
         if (str_contains($query, '&')) {
             throw new InvalidArgumentException ('несколько query параметров не поддерживются');
         }
@@ -113,7 +113,29 @@ function extractQuery(): string
 
 function checkMethod(string $method): void
 {
-    if ($_SERVER["REQUEST_METHOD"] !== $method) { 
+    if ($_SERVER['REQUEST_METHOD'] !== $method) { 
         throw new InvalidArgumentException ("ожидался метод $method, получен {$_SERVER["REQUEST_METHOD"]}");
     }
+}
+
+function dbQuery(string $sql, array $params): array  
+{
+    global $db;
+
+    try {
+        $sth = $db->prepare($sql);
+
+        foreach ($params as $$p) {
+            if (is_numeric($p)) {
+                $sth->bindParam(":$p", $$p, PDO::PARAM_INT); 
+            } else {
+                $sth->bindParam(":$p", $$p); 
+            }
+        }
+        if ($sth->execute() === false) {
+            throw new Exception(print_r($sth->errorInfo(), true));
+        }
+    }
+
+    return $sth->fetch(PDO::FETCH_ASSOC);
 }

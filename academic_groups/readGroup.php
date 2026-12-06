@@ -1,13 +1,13 @@
 <?php
 
-require_once __DIR__ . "/../include.php";
+require_once dirname(__DIR__, 2) . "/include.php";
 
 try {
     global $db;
     checkMethod("GET");
     $queryValue = extractQuery();
 
-    if ($queryValue == '') {
+    if (empty($queryValue)) {
         $sql = file_get_contents(__DIR__ . '/sql/readGroups.sql');
     } else {
         $sql = file_get_contents(__DIR__ . '/sql/readGroup.sql');
