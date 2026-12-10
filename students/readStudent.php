@@ -1,13 +1,13 @@
 <?php
 
-require_once __DIR__ . "/../include.php";
+require_once dirname(__DIR__, 2) . "/include.php";
 
 try {
     global $db;
     checkMethod("GET");
     $queryValue = extractQuery();
 
-    if ($queryValue == '') {
+    if (empty($queryValue)) {
         $sql = file_get_contents(__DIR__ . '/sql/readStudents.sql');
     } else {
         $sql = file_get_contents(__DIR__ . '/sql/readStudent.sql');
@@ -20,11 +20,11 @@ try {
         throw new Exception(print_r($sth->errorInfo(), true));
     }
     sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
-} catch (InvalidArgumentException $e) {
-    $err = $e->getMessage();
-    sendError(400, $err);
+} catch (InvalidArgumentException $exception) {
+    $err = $exception->getMessage();
     logError($err);
-} catch (Exception $e) {
+    sendError(400, $err);
+} catch (Exception $exception) {
+    logError($exception->getMessage());
     sendError(500, ISE);
-    logError($e->getMessage());
 }

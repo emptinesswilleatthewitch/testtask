@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . "/../include.php";
+require_once dirname(__DIR__, 2) . "/include.php";
 
 
 
@@ -19,11 +19,12 @@ try {
 
     sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
 } catch (InvalidArgumentException $exception) {
-    sendError(400, $exception->getMessage());
-    logError($exception->getMessage());
+    $err = $exception->getMessage();
+    logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, 'Произошла ошибка при создании студента');
     logError($exception->getMessage());
+    sendError(500, ISE);
 }
 
 

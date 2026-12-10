@@ -1,9 +1,10 @@
 <?php
 
-require_once __DIR__ . "/../include.php";
+require_once dirname(__DIR__, 2) . "/include.php";
 
 
 try {
+    global $db;
     checkMethod("DELETE");
     $queryValue = extractQuery();
     $sql = file_get_contents(__DIR__ . "/sql/deleteFaculty.sql");
@@ -15,10 +16,11 @@ try {
 
     sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
 } catch (InvalidArgumentException $exception) {
-    sendError(400, $exception->getMessage());
-    logError($exception->getMessage());
+    $err = $exception->getMessage();
+    logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, ISE);
     logError($exception->getMessage());
+    sendError(500, ISE);
 }
 
