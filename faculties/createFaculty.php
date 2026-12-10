@@ -10,13 +10,13 @@ try {
     extract(checkAndPrepareParams(['name', 'name_abbr'], []));
 
     $sql = file_get_contents(__DIR__ . "/sql/createFaculty.sql");
-    $dbQuery($facultyParams, $sql);
+    dbQuery($facultyParams, $sql);
     sendSuccess(200, null);
 } catch (InvalidArgumentException $exception) {
     $err = $exception->getMessage();
-    sendError(400, $err);
     logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, 'Произошла ошибка при создании студента');
     logError($exception->getMessage());
+    sendError(500, ISE);
 }

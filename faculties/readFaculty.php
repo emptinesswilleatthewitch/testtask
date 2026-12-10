@@ -21,10 +21,10 @@ try {
     }
     sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
 } catch (InvalidArgumentException $exception) {
-    $err = $e->getMessage();
-    sendError(400, $err);
+    $err = $exception->getMessage();
     logError($err);
+    sendError(400, $err);
 } catch (Exception $e) {
-    sendError(500, ISE);
     logError($e->getMessage());
+    sendError(500, ISE);
 }

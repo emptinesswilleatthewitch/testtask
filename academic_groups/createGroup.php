@@ -14,9 +14,9 @@ try {
     sendSuccess(200, null);
 } catch (InvalidArgumentException $exception) {
     $err = $exception->getMessage();
-    sendError(400, $err);
     logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, 'Произошла ошибка при создании студента');
     logError($exception->getMessage());
+    sendError(500, 'Произошла ошибка при создании студента');
 }

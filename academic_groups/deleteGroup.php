@@ -16,10 +16,10 @@ try {
     sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
 } catch (InvalidArgumentException $exception) {
     $err = $exception->getMessage();
-    sendError(400, $err);
     logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, ISE);
     logError($exception->getMessage());
+    sendError(500, ISE);
 }
 
