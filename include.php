@@ -1,9 +1,9 @@
 <?php
 
-define("PGSQL_CRED_FILEPATH", __DIR__ . "/credentials/pgsql.txt");
-define("ERR_LOG_PATH", __DIR__ . "/logs/log_api_errors.txt");
-define("INTERNAL_SERVER_ERROR", "внутренняя ошибка сервера");
-define("ACCESS_FIELD", "id");
+define('PGSQL_CRED_FILEPATH', __DIR__ . '/credentials/pgsql.txt');
+define('ERR_LOG_PATH', __DIR__ . '/logs/log_api_errors.txt');
+define('INTERNAL_SERVER_ERROR', 'внутренняя ошибка сервера');
+define('ACCESS_FIELD', 'id');
 
 $db = null;
 dbConnect();
@@ -23,20 +23,20 @@ function dbConnect(): void
 
     try {
         if (($fd = fopen(PGSQL_CRED_FILEPATH, 'r')) === false) {
-            throw new Exception("не удалось открыть credentials/pgsql.txt");
+            throw new Exception('не удалось открыть credentials/pgsql.txt');
         }
         if (($credentials = fread($fd, filesize(PGSQL_CRED_FILEPATH))) === false) {
             throw new Exception('не удалось прочитать файл credentials/pgsql.txt');
         }
         fclose($fd);
-        $credentialsExpl = explode(" ", $credentials);
+        $credentialsExpl = explode(' ', $credentials);
 
         $host = $credentialsExpl[0];
         $dbname = $credentialsExpl[1];
         $user = explode('=', $credentialsExpl[2])[1];
         $password = explode('=', $credentialsExpl[3])[1];
 
-        $hostAndDBName = sprintf('pgsql:%s;%s, %host, $dbname');
+        $hostAndDBName = sprintf('pgsql:%s;%s', $host, $dbname);
 
         $db = new PDO($hostAndDBName, $user, $password);
     } catch (Exception $e) {
@@ -63,7 +63,7 @@ function checkAndPrepareParams(array $requiredParams, array $optionalParams): ar
 
     foreach ($requiredParams as $value) {
         if (!array_key_exists($value, $data)) {
-            throw new InvalidArgumentException("обязательного ключа $value нет в теле json");
+            throw new InvalidArgumentException('обязательного ключа $value нет в теле json');
         }
         $params[$value] = $data[$value];
     }
@@ -74,7 +74,6 @@ function checkAndPrepareParams(array $requiredParams, array $optionalParams): ar
         }
         $params[$value] = $data[$value];
     }
-
 
     return $params;
 }
@@ -105,7 +104,7 @@ function sendError(int $code, string $errMsg): void
 {
     header('Content-Type: application/json');
     http_response_code($code);
-    echo json_encode(["success" => false, "error" => $errMsg]);
+    echo json_encode(['success' => false, 'error' => $errMsg]);
     exit();
 }
 
@@ -149,7 +148,7 @@ function extractQuery(): string
              throw new InvalidArgumentException("несколько query параметров не поддерживются");
          }
 
-         if (array_keys($_GET) !== ACCESS_FIELD) {
+         if (array_keys($_GET)[0] !== ACCESS_FIELD) {
              throw new InvalidArgumentException("неверный lhs query параметр");
          }
 
@@ -196,20 +195,22 @@ function checkMethod(string $method): void
  * @throws Exception - ошибка в работе БД
  */
 
-function dbQuery(string $sql, array $params): array  
+function dbQuery(array $params, string $sql): array  
 {
     global $db;
 
     try {
         $sth = $db->prepare($sql);
+        var_dump($params);
 
-        foreach ($params as $$p) {
+        foreach ($params as $name => $p) {
             if (is_numeric($p)) {
-                $sth->bindParam(":$p", $$p, PDO::PARAM_INT); 
+                $sth->bindValue(":$name", $p, PDO::PARAM_INT); 
             } else {
-                $sth->bindParam(":$p", $$p); 
+                $sth->bindValue(":$name", $p, PDO::PARAM_STR); 
             }
         }
+
         if ($sth->execute() === false) {
             throw new Exception(print_r($sth->errorInfo(), true));
         }
@@ -218,6 +219,6 @@ function dbQuery(string $sql, array $params): array
     } catch (Exception $exception) {
         $errMsg = $exception->getMessage();
         logError($errMsg);
-        sendError($errMsg);
+        sendError(500, $errMsg);
     }
 }

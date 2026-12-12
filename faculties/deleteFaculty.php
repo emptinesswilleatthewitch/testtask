@@ -1,15 +1,15 @@
 <?php
 
-require_once dirname(__DIR__, 2) . "/include.php";
+require_once dirname(__DIR__) . '/include.php';
 
 
 try {
     global $db;
-    checkMethod("DELETE");
+    checkMethod('DELETE');
     $queryValue = extractQuery();
-    $sql = file_get_contents(__DIR__ . "/sql/deleteFaculty.sql");
+    $sql = file_get_contents(__DIR__ . '/sql/deleteFaculty.sql');
     $sth = $db->prepare($sql);
-    $sth->bindParam(":id", $queryValue, PDO::PARAM_INT);
+    $sth->bindParam(':id', $queryValue, PDO::PARAM_INT);
     if ($sth->execute() === false) {
         throw new Exception(print_r($sth->errorInfo(), true));
     }

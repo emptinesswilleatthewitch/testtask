@@ -1,6 +1,6 @@
 <?php
 
-require_once dirname(__DIR__, 2) . "/include.php";
+require_once dirname(__DIR__) . "/include.php";
 
 try {
     global $db;

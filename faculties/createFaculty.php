@@ -1,16 +1,14 @@
 <?php
 
-require_once dirname(__DIR__, 2) . "/include.php";
+require_once dirname(__DIR__) . '/include.php';
 
 try {
-    checkMethod("POST");
-
-    $facultyParams = ['name', 'name_abbr']; 
+    checkMethod('POST');
 
     extract(checkAndPrepareParams(['name', 'name_abbr'], []));
 
-    $sql = file_get_contents(__DIR__ . "/sql/createFaculty.sql");
-    dbQuery($facultyParams, $sql);
+    $sql = file_get_contents(__DIR__ . '/sql/createFaculty.sql');
+    dbQuery(['name', 'name_abbr'], $sql);
     sendSuccess(200, null);
 } catch (InvalidArgumentException $exception) {
     $err = $exception->getMessage();
