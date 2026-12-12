@@ -9,11 +9,11 @@ try {
     try {
         $db->exec($pgQueryStr);
     } catch (PDOException $exception) {
-        sendError(500, ISE);
+        sendError(500, INTERNAL_SERVER_ERROR);
         logError($exception->getMessage());
     }
 
 } catch (Exception $exception) {
     logError($exception->getMessage());
-    sendError(500, ISE);
+    sendError(500, INTERNAL_SERVER_ERROR);
 }

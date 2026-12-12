@@ -2,7 +2,7 @@
 
 define("PGSQL_CRED_FILEPATH", __DIR__ . "/credentials/pgsql.txt");
 define("ERR_LOG_PATH", __DIR__ . "/logs/log_api_errors.txt");
-define("ISE", "внутренняя ошибка сервера");
+define("INTERNAL_SERVER_ERROR", "внутренняя ошибка сервера");
 define("ACCESS_FIELD", "id");
 
 $db = null;
@@ -41,7 +41,7 @@ function dbConnect(): void
         $db = new PDO($hostAndDBName, $user, $password);
     } catch (Exception $e) {
         logError($e->getMessage());
-        sendError(500, ISE);
+        sendError(500, INTERNAL_SERVER_ERROR);
     }
 }
 
@@ -164,7 +164,7 @@ function extractQuery(): string
          sendError(400, $err);
      } catch(Exception $exception) {
          logError($exception->getMessage());
-         sendError(500, ISE);
+         sendError(500, INTERNAL_SERVER_ERROR);
      }
 }
 

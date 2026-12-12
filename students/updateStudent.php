@@ -42,7 +42,7 @@ try {
     logError($err);
     sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, ISE);
+    sendError(500, INTERNAL_SERVER_ERROR);
     logError($exception->getMessage());
 }
 
