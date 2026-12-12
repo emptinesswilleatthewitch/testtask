@@ -1,55 +1,48 @@
 <?php
 
-require_once __DIR__ . "/../include.php";
+require_once dirname(__DIR__) . '/include.php';
 
 try {
     global $db;
-    $stud_params = array('name', 'surname', 'second_surname', 'group_id');
-    extract(checkAndPrepareParams([], $stud_params));
+    $extractedParams = checkAndPrepareParams([], ['name', 'surname', 'second_surname', 'group_id']);
 
-    checkMethod("PATCH");
-    $queryValue = extractQuery();
+    checkMethod('PATCH');
+    $extractedParams['id'] = extractQuery();
 
     $sql = file_get_contents(__DIR__ . '/sql/readStudent.sql');
     $sth = $db->prepare($sql);
-    $sth->bindParam(':id', $queryValue, PDO::PARAM_INT);
+    $sth->bindParam(':id', $extractedParams['id'], PDO::PARAM_INT);
     if ($sth->execute() === false) {
         throw new Exception(print_r($sth->errorInfo(), true));
     }
 
     $fetchedResult = $sth->fetch(PDO::FETCH_ASSOC);
 
-    if (!isset($name)) {
-         $name = $fetchedResult['name'];
+    if (!isset($extractedParams['name'])) {
+         $extractedParams['name'] = $fetchedResult['name'];
     }
-    if (!isset($surname)) {
-        $surname = $fetchedResult['surname'];
+    if (!isset($extractedParams['surname'])) {
+         $extractedParams['surname'] = $fetchedResult['surname'];
     }
-    if (!isset($second_surname)) {
-        $second_surname = $fetchedResult['second_surname'];
+    if (!isset($extractedParams['second_surname'])) {
+         $extractedParams['second_surname'] = $fetchedResult['second_surname'];
     }
-    if (!isset($group_id)) {
-        $group_id = $fetchedResult['group_id'];
+    if (!isset($extractedParams['group_id'])) {
+         $extractedParams['group_id'] = $fetchedResult['group_id'];
     }
 
     $sql = file_get_contents(__DIR__ . '/sql/updateStudent.sql');
-    $sth = $db->prepare($sql);
-    $sth->bindParam(':name', $name);
-    $sth->bindParam(':surname', $surname);
-    $sth->bindParam(':second_surname', $second_surname);
-    $sth->bindParam(':group_id', $group_id, PDO::PARAM_INT);
-    $sth->bindParam(':id', $queryValue, PDO::PARAM_INT);
-    if ($sth->execute() === false) {
-        throw new Exception(print_r($sth->errorInfo(), true));
-    }
-    sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
+
+    $result = dbQuery($extractedParams, $sql);
+
+    sendSuccess(200, $result);
 } catch (InvalidArgumentException $exception) {
-    logError($exception->getMessage());
-    sendError(400, $exception->getMessage());
+    $err = $exception->getMessage();
+    logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    echo print_r($sth->errorInfo(), true);
+    sendError(500, INTERNAL_SERVER_ERROR);
     logError($exception->getMessage());
-    sendError(500, 'Произошла ошибка при создании студента');
 }
 
 

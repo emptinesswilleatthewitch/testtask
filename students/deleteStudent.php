@@ -1,15 +1,13 @@
 <?php
 
-require_once __DIR__ . "/../include.php";
-
-
+require_once dirname(__DIR__) . '/include.php';
 
 try {
     global $db;
-    checkMethod("DELETE");
+    checkMethod('DELETE');
     $queryValue = extractQuery();
 
-    $sql = file_get_contents(__DIR__ . "/sql/deleteStudent.sql");
+    $sql = file_get_contents(__DIR__ . '/sql/deleteStudent.sql');
     $sth = $db->prepare($sql);
     $sth->bindParam(":id", $queryValue, PDO::PARAM_INT);
 
@@ -19,11 +17,12 @@ try {
 
     sendSuccess(200, $sth->fetch(PDO::FETCH_ASSOC));
 } catch (InvalidArgumentException $exception) {
-    sendError(400, $exception->getMessage());
-    logError($exception->getMessage());
+    $err = $exception->getMessage();
+    logError($err);
+    sendError(400, $err);
 } catch (Exception $exception) {
-    sendError(500, 'Произошла ошибка при создании студента');
     logError($exception->getMessage());
+    sendError(500, INTERNAL_SERVER_ERROR);
 }
 
 
